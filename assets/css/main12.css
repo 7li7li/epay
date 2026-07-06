@@ -27,6 +27,7 @@
 .PayMethod12 ul li.active{ border-color:#1a8ae1;}
 .PayMethod12 ul li img{ float:left; margin-right:16px; width:20px; height:20px; }
 .PayMethod12 ul li span{ float:left; position:relative; color:#323232;}
+.order-amount12-right #ldcRatioText{ margin-top:-8px; text-align:right; font-size:13px; line-height:18px; color:#e94832;}
 .immediate_pay{ display:block;
  width:165px;
   height:54px;
