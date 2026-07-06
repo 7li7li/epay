@@ -31,7 +31,7 @@ class ldc_plugin
 			],
 		],
 		'select' => null,
-		'note' => 'LDC 使用易支付兼容接口接入，本地支付方式为 ldcpay，上游下单 type 固定传 epay。LDC支付比例用于把本地订单金额换算为 LDC 支付金额。异步通知地址：[siteurl]pay/notify/{订单号}/',
+		'note' => 'LDC 使用易支付兼容接口接入，本地支付方式为 ldcpay，上游下单 type 固定传 epay。LDC支付比例用于把本地订单金额换算为 LDC 支付金额。Linux.do Credit 控制台通知 URL 填：[siteurl]pay/ldcnotify/，回调 URI 填：[siteurl]pay/ldcreturn/（兜底，订单会自动传入带订单号的 return_url）',
 		'bindwxmp' => false,
 		'bindwxa' => false,
 	];
@@ -100,7 +100,7 @@ class ldc_plugin
 		$params = [
 			'pid' => trim($channel['appid']),
 			'type' => 'epay',
-			'notify_url' => $conf['localurl'].'pay/notify/'.TRADE_NO.'/',
+			'notify_url' => $conf['localurl'].'pay/ldcnotify/',
 			'return_url' => $siteurl.'pay/return/'.TRADE_NO.'/',
 			'out_trade_no' => TRADE_NO,
 			'name' => $ordername ? $ordername : $order['name'],
@@ -175,11 +175,26 @@ class ldc_plugin
 		}
 
 		$sign = self::sign($data, trim($channel['appkey']));
-		return hash_equals($sign, (string)$data['sign']);
+		return hash_equals(strtolower($sign), strtolower((string)$data['sign']));
 	}
 
 	static private function isPaid($status){
 		return $status == 'TRADE_SUCCESS' || $status == 'TRADE_FINISHED';
+	}
+
+	static private function queryOrder(){
+		global $channel;
+
+		$urls = self::urls($channel['appurl']);
+		$params = [
+			'act' => 'order',
+			'pid' => trim($channel['appid']),
+			'key' => trim($channel['appkey']),
+			'out_trade_no' => TRADE_NO,
+		];
+		$response = get_curl($urls['api'].'?'.http_build_query($params));
+		$result = json_decode($response, true);
+		return is_array($result) ? $result : null;
 	}
 
 	static public function notify(){
@@ -206,7 +221,17 @@ class ldc_plugin
 		global $order;
 
 		$data = !empty($_GET) ? $_GET : $_POST;
-		if(self::verifyCallback($data)){
+		if(empty($data) || empty($data['sign'])){
+			if($order['status'] > 0){
+				processReturn($order, $order['api_trade_no']);
+			}
+			$result = self::queryOrder();
+			if(isset($result['code']) && intval($result['code']) == 1 && intval($result['status']) == 1 && round($result['money'], 2) == round(self::payMoney($order['realmoney']), 2)){
+				$trade_no = isset($result['trade_no']) ? daddslashes($result['trade_no']) : null;
+				processReturn($order, $trade_no);
+			}
+			return ['type'=>'page','page'=>'return'];
+		}elseif(self::verifyCallback($data)){
 			$out_trade_no = daddslashes($data['out_trade_no']);
 			$trade_no = daddslashes($data['trade_no']);
 			$buyer = isset($data['buyer']) ? daddslashes($data['buyer']) : null;

@@ -26,8 +26,10 @@ $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
 $db->exec("set sql_mode = ''");
 $db->exec("set names utf8");
 
+$config_table = $dbconfig['dbqz'].'_config';
+$cache_table = $dbconfig['dbqz'].'_cache';
 $version = 0;
-if($rs = $db->query("SELECT v FROM pay_config WHERE k='version'")){
+if($rs = $db->query("SELECT v FROM `{$config_table}` WHERE k='version'")){
 	$version = $rs->fetchColumn();
 }
 
@@ -48,7 +50,8 @@ if($version<2024){
 	$sqls[]="INSERT INTO `pay_config` VALUES ('cronkey', '".rand(111111,999999)."')";
 	$sqls[]="UPDATE `pay_config` SET `v` = '2001' where `k` = 'version'";
 }else{
-	exit('你的网站已经升级到最新版本了');
+	$db->exec("UPDATE `{$cache_table}` SET `v` = '' where `k` = 'config'");
+	exit('你的网站已经升级到最新版本了，已清理配置缓存，请刷新首页');
 }
 $sqls[]="UPDATE `pre_cache` SET `v` = '' where `k` = 'config'";
 $success=0;$error=0;$errorMsg=null;
