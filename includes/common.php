@@ -93,7 +93,8 @@ if($conf['cdnpublic']==1){
 }elseif($conf['cdnpublic']==2){
 	$cdnpublic = 'https://cdn.bootcdn.net/ajax/libs/';
 }elseif($conf['cdnpublic']==4){
-	$cdnpublic = '//lf26-cdn-tos.bytecdntp.com/cdn/expire-1-M/';
+	// The legacy ByteDance mirror no longer serves these library paths.
+	$cdnpublic = 'https://cdn.bootcdn.net/ajax/libs/';
 }else{
 	$cdnpublic = '//cdn.staticfile.org/';
 }

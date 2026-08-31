@@ -941,12 +941,40 @@ function is_idcard( $id )
 	}
 }
 
-function checkRefererHost(){
-	if(!$_SERVER['HTTP_REFERER'])return false;
-	$url_arr = parse_url($_SERVER['HTTP_REFERER']);
-	$http_host = $_SERVER['HTTP_HOST'];
-	if(strpos($http_host,':'))$http_host = substr($http_host, 0, strpos($http_host, ':'));
-	return $url_arr['host'] === $http_host;
+function checkRefererHost($allow_missing = false){
+	$normalizeHost = function($host){
+		$host = strtolower(trim((string)$host));
+		if($host === '')return '';
+		if($host[0] === '['){
+			$end = strpos($host, ']');
+			if($end !== false)return substr($host, 1, $end - 1);
+		}
+		if(substr_count($host, ':') === 1){
+			$parts = explode(':', $host, 2);
+			if($parts[1] === '' || ctype_digit($parts[1]))$host = $parts[0];
+		}
+		return rtrim($host, '.');
+	};
+
+	$http_host = $normalizeHost(isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '');
+	if($http_host === '')return false;
+
+	// Browsers may send Origin without Referer for privacy reasons. Reject an
+	// explicitly cross-origin request, but allow a missing header when the
+	// endpoint has its own CSRF protection.
+	$origin = trim(isset($_SERVER['HTTP_ORIGIN']) ? $_SERVER['HTTP_ORIGIN'] : '');
+	if($origin !== ''){
+		if(strtolower($origin) === 'null')return $allow_missing;
+		$origin_arr = parse_url($origin);
+		$origin_host = $normalizeHost(isset($origin_arr['host']) ? $origin_arr['host'] : '');
+		return $origin_host !== '' && $origin_host === $http_host;
+	}
+
+	$referer = trim(isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '');
+	if($referer === '')return $allow_missing;
+	$url_arr = parse_url($referer);
+	$referer_host = $normalizeHost(isset($url_arr['host']) ? $url_arr['host'] : '');
+	return $referer_host !== '' && $referer_host === $http_host;
 }
 function randFloat($min=0, $max=1){
 	return $min + mt_rand()/mt_getrandmax() * ($max-$min);

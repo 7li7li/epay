@@ -105,26 +105,34 @@ function submitFun(){
         error : function(){
             loading.hide();
             submitAble = true;
-            //update by yuwm 2018.03.14
-            tips.show('<span style="color:#959595;margin-top:5px">网络异常，请重新发起支付</span>');
+            var error = arguments[0];
+            var message = error && error.data && error.data.msg;
+            if(!message && error && error.type === 'parse'){
+                message = '支付服务返回异常，请刷新页面后重试';
+            }
+            tips.show(message || '<span style="color:#959595;margin-top:5px">网络异常，请重新发起支付</span>');
         },
         success : function(data){
             loading.hide();
-            if(data.code=="0"){//success
+			if(!data || typeof data !== 'object'){
+				tips.show('支付服务返回异常，请刷新页面后重试');
+			}else if(Number(data.code) === 0){//success
 				$("#trade_no").val(data.trade_no);
-				if (data.direct==1) {
+				if (Number(data.direct) === 1) {
 					if (paytype == 'wxpay') {
                         WxpayJsPay(data.paydata);
 					} else if (paytype == 'alipay') {
 						AlipayJsPay(data.paydata);
 					} else if (paytype == 'qqpay') {
 						QQJsPay(data.paydata);
+					} else {
+						tips.show('当前支付方式暂不支持，请刷新页面后重试');
 					}
 				}else{
 					window.location.href= data.url;
 				}
             }else{
-                tips.show(data.msg);
+                tips.show(data.msg || '支付请求失败，请刷新页面后重试');
             }
             submitAble = true;
         }
@@ -132,8 +140,23 @@ function submitFun(){
 }
 
 //region WX JS
+function parsePayData(payStr){
+    if(typeof payStr !== 'string')return payStr;
+    try{
+        return JSON.parse(payStr);
+    }catch(e){
+        tips.show('支付参数错误，请刷新页面后重试');
+        return null;
+    }
+}
+
 function WxpayJsPay(payStr){
-    var jsonPayStr = eval("("+payStr+")");
+    if(typeof window.WeixinJSBridge === 'undefined'){
+        tips.show('请在微信客户端中打开页面完成支付');
+        return;
+    }
+    var jsonPayStr = parsePayData(payStr);
+    if(!jsonPayStr)return;
     WeixinJSBridge.invoke(
         'getBrandWCPayRequest',
         jsonPayStr,
@@ -159,7 +182,11 @@ function WxpayJsPay(payStr){
 //region ALI JS
 function AlipayJsPay(payStr) {
 	var trade_no = $("#trade_no").val();
-    Alipayready(function(){
+    Alipayready(function(ready){
+		if(!ready){
+			tips.show('请在支付宝客户端中打开页面完成支付');
+			return;
+		}
         AlipayJSBridge.call("tradePay",{
             tradeNO: payStr
         }, function(result){
@@ -183,10 +210,21 @@ function AlipayJsPay(payStr) {
 function Alipayready(callback) {
     // 如果jsbridge已经注入则直接调用
     if (window.AlipayJSBridge) {
-        callback && callback();
+        callback && callback(true);
     } else {
         // 如果没有注入则监听注入的事件
-        document.addEventListener('AlipayJSBridgeReady', callback, false);
+        var called = false;
+        var ready = function(){
+            if(called)return;
+            called = true;
+            callback && callback(true);
+        };
+        document.addEventListener('AlipayJSBridgeReady', ready, false);
+        setTimeout(function(){
+            if(called)return;
+            called = true;
+            callback && callback(false);
+        }, 5000);
     }
 }
 //endregion
@@ -194,7 +232,12 @@ function Alipayready(callback) {
 //region QQ JS
 function QQJsPay(payStr){
 	var trade_no = $("#trade_no").val();
-	var jsonPayStr = eval("("+payStr+")");
+	if(!window.mqq || !mqq.tenpay || typeof mqq.tenpay.pay !== 'function'){
+		tips.show('请在手机QQ客户端中打开页面完成支付');
+		return;
+	}
+	var jsonPayStr = parsePayData(payStr);
+	if(!jsonPayStr)return;
 	mqq.tenpay.pay({
 		tokenId: jsonPayStr.tokenId,
 		appInfo: "appid#"+jsonPayStr.appid+"|bargainor_id#"+jsonPayStr.bargainor_id+"|channel#wallet"

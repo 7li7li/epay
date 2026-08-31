@@ -6,7 +6,11 @@ $trade_no=daddslashes($_GET['trade_no']);
 $row=$DB->getRow("SELECT * FROM pre_order WHERE trade_no='{$trade_no}' limit 1");
 if(!$row)showerror('订单号不存在');
 if($row['status']!=1)showerror('订单未完成支付');
-if(!isset($_SESSION['paypage_trade_no']) || $_SESSION['paypage_trade_no']!=$trade_no)showerror('订单校验失败');
+$valid_trade = isset($_SESSION['paypage_trade_no']) && $_SESSION['paypage_trade_no']==$trade_no;
+if(!$valid_trade && isset($_SESSION['paypage_trade_nos']) && is_array($_SESSION['paypage_trade_nos']) && isset($_SESSION['paypage_trade_nos'][$trade_no])){
+	$valid_trade = time() - intval($_SESSION['paypage_trade_nos'][$trade_no]) <= 1800;
+}
+if(!$valid_trade)showerror('订单校验失败');
 $userrow=$DB->getRow("select codename,username from pre_user where uid='{$row['uid']}' limit 1");
 $codename = !empty($userrow['codename'])?$userrow['codename']:$userrow['username'];
 ?>
@@ -57,6 +61,11 @@ $codename = !empty($userrow['codename'])?$userrow['codename']:$userrow['username
 </div>
 </div>
 <script src="<?php echo $cdnpublic?>jquery/1.12.4/jquery.min.js"></script>
+<script>
+if (typeof window.jQuery !== 'function') {
+    document.write('<script src="../assets/js/jquery.min.js"><\/script>');
+}
+</script>
 <script src="//open.mobile.qq.com/sdk/qqapi.js?_bid=152"></script>
 <script src="js/close.js"></script>
 <script>

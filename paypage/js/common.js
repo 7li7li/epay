@@ -10,7 +10,9 @@ function Post(option){
         if(option.data && option.data.constructor == Object){
             var arr = [];
             for(var key in option.data){
-                arr.push(key+'='+option.data[key]);
+                if(Object.prototype.hasOwnProperty.call(option.data, key)){
+                    arr.push(encodeURIComponent(key)+'='+encodeURIComponent(option.data[key] == null ? '' : option.data[key]));
+                }
             }
             text = arr.join('&');
         }
@@ -29,14 +31,23 @@ function Post(option){
 	},timeout);
 	http.open("POST",url,true);
 	http.setRequestHeader("Content-type","application/x-www-form-urlencoded");
+	http.setRequestHeader("X-Requested-With", "XMLHttpRequest");
 	http.onreadystatechange = function(){
 		if(http.readyState != 4 || isTimeout){return;}
 		clearTimeout(timer);
-		if(http.status == 200){
-            var response = toJson ? JSON.parse(http.responseText) : http.responseText;
+		var response = http.responseText;
+		if(toJson){
+			try{
+				response = JSON.parse(http.responseText);
+			}catch(e){
+				error({type:'parse', status:http.status, error:e, responseText:http.responseText});
+				return;
+			}
+		}
+		if(http.status >= 200 && http.status < 300){
 			success(response);
 		}else{
-			error();
+			error({type:'http', status:http.status, data:response, responseText:http.responseText});
 		}
 	};
 	http.send(data);

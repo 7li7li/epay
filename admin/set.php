@@ -130,7 +130,7 @@ if($mod=='site'){
 	  <option value="0">七牛云CDN</option>
 	  <option value="1">360CDN</option>
 	  <option value="2">BootCDN</option>
-	  <option value="4">今日头条CDN</option>
+	  <option value="4">备用 BootCDN</option>
 	  </select></div>
 	</div><br/>
 	<div class="form-group">

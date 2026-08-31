@@ -10,7 +10,7 @@ if(isset($_GET['merchant'])){
 }else{
 	showerror('参数不完整');
 }
-$userrow = $DB->getRow("SELECT `uid`,`gid`,`money`,`mode`,`pay`,`cert`,`status`,`channelinfo`,`qq`,`codename` FROM `pre_user` WHERE `uid`='{$uid}' LIMIT 1");
+$userrow = $DB->getRow("SELECT `uid`,`gid`,`money`,`mode`,`pay`,`cert`,`status`,`channelinfo`,`qq`,`codename`,`username` FROM `pre_user` WHERE `uid`='{$uid}' LIMIT 1");
 if(!$userrow || $userrow['status']==0 || $userrow['pay']==0)showerror('当前商户不存在或已被封禁');
 if($conf['cert_force']==1 && $userrow['cert']==0){
 	showerror('当前商户未完成实名认证，无法收款');
@@ -22,14 +22,16 @@ if($conf['forceqq']==1 && empty($userrow['qq'])){
 $_SESSION['paypage_uid'] = $uid;
 
 $direct = '0';
+$openId = '';
 $checktype = check_paytype();
 $type = isset($_GET['type'])?trim($_GET['type']):$checktype;
 if($type){
-    if((isset($_GET['code']) || isset($_GET['auth_code'])) && $_SESSION['paypage_channel']){
+    if((isset($_GET['code']) || isset($_GET['auth_code'])) && !empty($_SESSION['paypage_channel'])){
         $submitData = \lib\Channel::info($_SESSION['paypage_channel']);
     }else{
         $submitData = \lib\Channel::submit($type, $userrow['gid']);
     }
+	if(!$submitData || !is_array($submitData))showerror('当前支付方式暂不可用，请更换其他支付方式');
     $_SESSION['paypage_typeid'] = $submitData['typeid'];
 	$_SESSION['paypage_channel'] = $submitData['channel'];
 	$_SESSION['paypage_rate'] = $submitData['rate'];
@@ -49,8 +51,27 @@ if($type){
 }
 
 $codename = !empty($userrow['codename'])?$userrow['codename']:$userrow['username'];
-$csrf_token = md5(mt_rand(0,999).time());
+$csrf_token = bin2hex(random_bytes(16));
 $_SESSION['paypage_token'] = $csrf_token;
+$paypage_contexts = isset($_SESSION['paypage_contexts']) && is_array($_SESSION['paypage_contexts']) ? $_SESSION['paypage_contexts'] : [];
+$context_expire = time() - 1800;
+foreach($paypage_contexts as $context_token=>$context){
+	if(!is_array($context) || empty($context['created_at']) || $context['created_at'] < $context_expire){
+		unset($paypage_contexts[$context_token]);
+	}
+}
+$paypage_contexts[$csrf_token] = [
+	'uid' => $uid,
+	'paytype' => $type,
+	'direct' => $direct,
+	'typeid' => isset($submitData['typeid']) ? $submitData['typeid'] : 0,
+	'channel' => isset($submitData['channel']) ? $submitData['channel'] : 0,
+	'rate' => isset($submitData['rate']) ? $submitData['rate'] : 0,
+	'paymax' => isset($submitData['paymax']) ? $submitData['paymax'] : 0,
+	'paymin' => isset($submitData['paymin']) ? $submitData['paymin'] : 0,
+	'created_at' => time(),
+];
+$_SESSION['paypage_contexts'] = $paypage_contexts;
 ?>
 <html lang="zh-cn">
 <head>
@@ -137,6 +158,11 @@ $_SESSION['paypage_token'] = $csrf_token;
 </div>
 
 <script src="<?php echo $cdnpublic?>jquery/3.4.1/jquery.min.js"></script>
+<script>
+if (typeof window.jQuery !== 'function') {
+    document.write('<script src="../assets/js/jquery.min.js"><\/script>');
+}
+</script>
 <script src="//open.mobile.qq.com/sdk/qqapi.js?_bid=152"></script>
 <script src="js/hammer.js"></script>
 <script src="js/common.js"></script>

@@ -30,6 +30,9 @@ function alipayOpenId($channel){
 	define("PAY_ROOT", PLUGIN_ROOT.$channel['plugin'].'/');
 	require_once(PAY_ROOT."inc/AlipayOauthService.php");
 	$config['redirect_uri'] = $siteurl.'paypage/';
+	if(isset($_GET['merchant']) && $_GET['merchant'] !== ''){
+		$config['redirect_uri'] .= '?merchant='.urlencode(trim($_GET['merchant']));
+	}
 	$oauth = new AlipayOauthService($config);
 	if(isset($_GET['auth_code'])){
 		$result = $oauth->getToken($_GET['auth_code']);

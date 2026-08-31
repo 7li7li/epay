@@ -148,6 +148,11 @@ if(strpos($_SERVER['HTTP_USER_AGENT'], 'MicroMessenger')!==false){
 </div>
 
 <script src="<?php echo $cdnpublic?>jquery/1.12.4/jquery.min.js"></script>
+<script>
+if (typeof window.jQuery !== 'function') {
+    document.write('<script src="assets/js/jquery.min.js"><\/script>');
+}
+</script>
 <script type="text/javascript">
 $(document).ready(function(){
 	$(".types li").click(function(){
