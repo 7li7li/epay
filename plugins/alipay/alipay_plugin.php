@@ -129,11 +129,18 @@ class alipay_plugin
 		$payRequestBuilder->setSubject($ordername);
 		$payRequestBuilder->setTotalAmount($order['realmoney']);
 		$payRequestBuilder->setOutTradeNo(TRADE_NO);
-		$payRequestBuilder->setQrPayMode('4');
-		$payRequestBuilder->setQrcodeWidth('230');
+		$standalone = ($_GET['standalone'] ?? '') === '1';
+		if (!$standalone) {
+		    $payRequestBuilder->setQrPayMode('4');
+		    $payRequestBuilder->setQrcodeWidth('230');
+		}
 	
 		$aop = new AlipayTradeService($config);
 		$html = $aop->pagePay($payRequestBuilder);
+
+		if ($standalone) {
+		    return ['type'=>'html','data'=>$html];
+		}
 
 		$html = '<!DOCTYPE html><html><body><style>body{margin:0;padding:0}.waiting{position:absolute;width:100%;height:100%;background:#fff url(/assets/img/load.gif) no-repeat fixed center/80px;}</style><div class="waiting"></div>'.$html.'</body></html>';
 		return ['type'=>'html','data'=>$html];
